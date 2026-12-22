@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Для тебя ♡</title>
+<style>
+:root{color-scheme:dark;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;background:#000;color:#ccc}
+*{box-sizing:border-box}
+body{margin:0;background:#000}
+main{width:min(100%,520px);margin:auto;min-height:100vh;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top)) 12px calc(13px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px}
+header{font-size:13px;font-weight:400;text-align:center;letter-spacing:1px;color:#a6a6ac}
+.cursor{display:inline-block;width:1px;height:1em;background:#ddd;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.scene{flex:1;display:grid;place-items:center;width:100%;min-height:0;position:relative}
+canvas{display:block;width:min(100%,63dvh);aspect-ratio:1;max-width:480px}
+#invite{text-align:center;display:grid;justify-items:center;gap:9px;min-height:75px;visibility:hidden;opacity:0;transform:translateY(8px);transition:opacity .8s,transform .8s}
+#invite.visible{visibility:visible;opacity:1;transform:translateY(0)}
+h1{font-size:clamp(20px,5.6vw,27px);font-weight:500;letter-spacing:-.7px;margin:0;color:#ffbfdc;text-shadow:0 0 18px #ee247c70}
+button,a{color:#ffd4e9;font:inherit;font-size:13px;border:1px solid #6f2449;background:#180910;border-radius:20px;padding:8px 26px;cursor:pointer;text-decoration:none}
+button:active,a:active{background:#42162c}
+.editor{align-self:stretch;border:1px solid #222328;border-radius:11px;background:#0e0e12;overflow:hidden}
+.bar{height:30px;background:#121217;border-bottom:1px solid #202026;display:flex;align-items:center;gap:5px;padding:0 11px;color:#73737f;font-size:10px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.file{margin-left:7px}.status{margin-left:auto;color:#8b8992}
+#code{height:118px;overflow:hidden;font-size:10px;line-height:15px;padding:8px 10px 6px;color:#a4a4b2}
+.line{height:15px;white-space:pre}
+.num{display:inline-block;color:#515360;width:26px;user-select:none;text-align:right;padding-right:10px}
+.kw{color:#fb6caa}.str{color:#dcd3b9}.fn{color:#9eafda}.comment{color:#777e8d}.digit{color:#d6a2df}
+.bottom{padding:5px 11px;border-top:1px solid #202026;display:flex;justify-content:space-between;color:#747483;font-size:9px}
+@media(max-height:500px){main{gap:7px;padding-top:10px}canvas{width:min(100%,52dvh)}#code{height:73px}#invite{min-height:60px}}
+@media(prefers-reduced-motion:reduce){.cursor{animation:none}#invite{transition:none}}
+</style>
+<script>
+// Впиши свой ник в Telegram без @, если хочешь кнопку перехода в личный чат.
+const MY_TELEGRAM = "";
+</script>
+<script async src="https://telegram.org/js/telegram-web-app.js?65" onload="window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();"></script>
+</head>
+<body>
+<main>
+<header>для тебя ♡ <span class="cursor" aria-hidden="true"></span></header>
+<div class="scene"><canvas id="bouquet" width="900" height="900" role="img" aria-label="Вращающийся трёхмерный букет розовых тюльпанов из символов"></canvas></div>
+<div id="invite" aria-live="polite">
+<h1 id="question">Пошли гулять?</h1>
+<button id="answer" type="button">Давай ♡</button>
+</div>
+<section class="editor" aria-label="Анимированный редактор кода">
+<div class="bar"><span class="dot" style="background:#ec6c67"></span><span class="dot" style="background:#e5ba54"></span><span class="dot" style="background:#73ad74"></span><span class="file">flowers.py</span><span class="status">● running</span></div>
+<div id="code" aria-hidden="true"></div>
+<div class="bottom"><span>Python 3</span><span id="status">rendering...</span></div>
+</section>
+</main>
+<script>
+'use strict';
+const canvas=document.getElementById('bouquet'),ctx=canvas.getContext('2d',{alpha:false});
+const invite=document.getElementById('invite'),answer=document.getElementById('answer'),question=document.getElementById('question');
+const code=document.getElementById('code'),status=document.getElementById('status');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PI=Math.PI,TAU=2*PI,clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
+const V=(x,y,z)=>[x,y,z],add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n);
+const cross=(a,b)=>V(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>mul(a,1/(Math.hypot(...a)||1));
+const samples=[];
+let seed=87;
+function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
+function surface(fn,nu,nv,kind,tint){
+ for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+  const u=i/nu,v=j/nv,p=fn(u,v),n=unit(cross(sub(fn(u+.001,v),fn(u-.001,v)),sub(fn(u,v+.001),fn(u,v-.001))));
+  samples.push({p,n,kind,tint,grain:rnd()});
+ }
+}
+function flower(center,axis,scale,phase,tint){
+ const up=unit(axis),right=unit(cross(V(0,0,1),up)),front=unit(cross(up,right));
+ const local=(x,y,z)=>add(center,mul(add(add(mul(right,x),mul(up,y)),mul(front,z)),scale));
+ // Six individual curved petals, arranged as two overlapping whorls.
+ for(let k=0;k<6;k++){
+  const inner=k%2,angle=phase+k*TAU/6;
+  surface((u,v)=>{
+   u=clamp(u,0,1);v=clamp(v,0,1);
+   const s=v*2-1;
+   const width=(.18+.86*Math.pow(Math.sin(PI*(.03+.86*u)),.7))*(inner?.91:1);
+   const theta=angle+s*width*.85;
+   const radial=(.13+.67*Math.sin(PI*(.11+.69*u)))*(inner?.81:1);
+   const curl=.19*Math.pow(u,6),edge=.11*s*s*Math.sin(PI*u);
+   const r=radial+curl-edge+.028*Math.cos(8*s+phase)*Math.sin(PI*u);
+   const h=-.60+1.50*u-.19*s*s*Math.pow(u,4)+(inner?.12:0);
+   return local(r*Math.cos(theta),h,r*Math.sin(theta));
+  },35,25,0,tint+(inner?5:0));
+ }
+ // A dark flower interior and yellow-green stamens.
+ surface((u,v)=>{const a=v*TAU,r=.20*Math.sin(PI*u);return local(r*Math.cos(a),-.25+.68*u,r*Math.sin(a))},12,20,2,0);
+ const end=local(0,-.55,0),base=V(center[0]*.15,-3.15,center[2]*.15);
+ surface((u,v)=>{const a=v*TAU,p=add(mul(base,1-u),mul(end,u));return add(p,V(.045*Math.cos(a),0,.045*Math.sin(a)))},60,10,1,0);
+}
+flower(V(0,.84,0),V(.05,1,.12),1.17,.54,4);
+for(let i=0;i<6;i++){
+ const a=i*TAU/6+.21,r=1.53;
+ const p=V(Math.cos(a)*r,.12+.12*Math.sin(i*2.7),Math.sin(a)*r);
+ flower(p,V(.47*Math.cos(a),1,.47*Math.sin(a)),1.02+.10*Math.sin(i*2),i*.66,[0,8,-9,4,-3,11][i]);
+}
+for(let i=0;i<9;i++){
+ const a=i*TAU/9+.45;
+ surface((u,v)=>{
+  u=clamp(u,0,1);v=clamp(v,0,1);
+  const w=Math.sin(PI*u)*.31,s=2*v-1,r=.25+1.9*u;
+  return V(r*Math.cos(a)+w*s*Math.sin(a),-2.95+2.9*u-.45*u*u+.25*Math.sin(PI*u)*(1-s*s),r*Math.sin(a)-w*s*Math.cos(a));
+ },40,15,1,0);
+}
+const COLS=108,ROWS=74,W=900,H=900,cw=W/COLS,ch=H/ROWS;
+const depths=new Float32Array(COLS*ROWS), shades=new Uint16Array(COLS*ROWS), glyphs=new Uint8Array(COLS*ROWS);
+const chars='.:;+=*ox%#&@';
+const palette=[]; // Precomputed colors, so rendering stays cheap on phones.
+for(let family=0;family<4;family++)for(let q=0;q<32;q++){
+ const t=q/31;
+ let r,g,b;
+ if(family===3){r=18+100*t;g=37+150*t;b=22+89*t}
+ else {r=42+213*Math.pow(t,.85);g=2+75*t+165*Math.pow(t,4);b=24+112*t+110*Math.pow(t,5);if(family===1){r-=10;g+=12*t;b+=15*t}if(family===2){g+=28*t;b+=18*t}}
+ palette.push('rgb('+[r,g,b].map(x=>Math.round(clamp(x,0,255))).join(',')+')');
+}
+function render(angle){
+ depths.fill(-Infinity);glyphs.fill(0);
+ const ca=Math.cos(angle),sa=Math.sin(angle),tilt=.74,ct=Math.cos(tilt),st=Math.sin(tilt),zoom=139;
+ for(const {p,n,kind,tint,grain} of samples){
+  const x=p[0]*ca-p[2]*sa,z0=p[0]*sa+p[2]*ca;
+  const y=p[1]*ct-z0*st,z=p[1]*st+z0*ct;
+  const perspective=9/(9-z);
+  const gx=Math.floor(COLS/2+x*perspective*zoom/cw),gy=Math.floor(ROWS/2-(y+.18)*perspective*zoom/ch);
+  if(gx<0||gx>=COLS||gy<0||gy>=ROWS)continue;
+  const index=gy*COLS+gx;
+  if(z<=depths[index])continue;
+  depths[index]=z;
+  const nx=n[0]*ca-n[2]*sa,nz0=n[0]*sa+n[2]*ca,ny=n[1]*ct-nz0*st,nz=n[1]*st+nz0*ct;
+  const face=nz<0?-1:1;
+  let lit=Math.max(0,face*(nx*(-.48)+ny*.63+nz*.61));
+  let brightness=clamp(.10+.84*lit+grain*.09+(kind===0?tint*.006:0),0,1);
+  if(kind===1)brightness*=.69;
+  if(kind===2)brightness*=.38;
+  const fam=kind===1?3:tint<0?1:tint>7?2:0;
+  shades[index]=fam*32+Math.round(brightness*31);
+  glyphs[index]=1+Math.min(chars.length-1,Math.floor(brightness*chars.length*.85+grain*2));
+ }
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=0;i<glyphs.length;i++){if(!glyphs[i])continue;const depth=depths[i],near=[i-1,i+1,i-COLS,i+COLS].reduce((n,j)=>n+((j>=0&&j<depths.length&&depths[j]>depth+.12)?1:0),0);
+ const shade=shades[i],tone=Math.max(1,shade%32-near*4);
+ ctx.fillStyle=palette[Math.floor(shade/32)*32+tone];ctx.fillText(chars[glyphs[i]-1],(i%COLS+.5)*cw,(Math.floor(i/COLS)+.5)*ch)}
+}
+const scriptLines=[
+ 'from math import sin, cos, pi',
+ 'from flowers import Tulip',
+ '',
+ 'bouquet = [Tulip("pink")',
+ '    for _ in range(7)]',
+ '',
+ 'while True:',
+ '    for flower in bouquet:',
+ '        flower.rotate(0.01)',
+ '    render(bouquet)',
+ '',
+ '# специально для тебя ♡',
+ 'message = "Пошли гулять?"'
+];
+const escapeHTML=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function colorize(s){
+ const escaped=escapeHTML(s);
+ if(s.trim().startsWith('#'))return '<span class="comment">'+escaped+'</span>';
+ return escaped.replace(/("[^"]*"?|\b(?:from|import|for|in|while|True)\b|\b(?:Tulip|render|range|rotate)\b|\b\d+(?:\.\d+)?\b)/g,m=>'<span class="'+(m[0]==='"'?'str':/^\d/.test(m)?'digit':/^(from|import|for|in|while|True)$/.test(m)?'kw':'fn')+'">'+m+'</span>');
+}
+function typeCode(t){
+ let remain=Math.floor(t*33),lines=[];
+ for(let i=0;i<scriptLines.length;i++){let s=scriptLines[i],n=Math.min(s.length,Math.max(0,remain));lines.push({i,s:s.slice(0,n)});remain-=s.length+2;if(remain<0)break}
+ const finished=t>=10;
+ code.innerHTML=lines.slice(-7).map((l,i,a)=>'<div class="line"><span class="num">'+(l.i+1)+'</span>'+colorize(l.s)+(i===a.length-1&&!finished?'<span class="cursor"></span>':'')+'</div>').join('');
+}
+let start=null,last=-Infinity,lastTyped=-Infinity,revealed=false;
+function frame(now){
+ if(start===null)start=now;
+ const elapsed=(now-start)/1000;
+ if((!reduced&&now-last>40)||last===-Infinity){render(reduced?.3:elapsed*.43+.28);last=now}
+ if(now-lastTyped>75){typeCode(elapsed);lastTyped=now}
+ if(elapsed>=10&&!revealed){revealed=true;invite.classList.add('visible');status.textContent='♡ complete'}
+ requestAnimationFrame(frame);
+}
+answer.addEventListener('click',()=>{
+ question.textContent='Ура, договорились! ♡';
+ if(MY_TELEGRAM){
+  const link=document.createElement('a');link.textContent='Написать мне';
+  link.href='https://t.me/'+MY_TELEGRAM.replace(/^@/,'')+'?text='+encodeURIComponent('Давай гулять! 🌷');
+  link.onclick=e=>{const app=window.Telegram?.WebApp;if(app?.initData){e.preventDefault();app.openTelegramLink(link.href)}};
+  answer.replaceWith(link);
+ }else{answer.textContent='До встречи!';answer.disabled=true}
+ window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
