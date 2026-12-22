@@ -11,13 +11,14 @@
 body{margin:0;background:#000}
 main{width:min(100%,520px);margin:auto;min-height:100vh;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top)) 12px calc(13px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px}
 header{font-size:13px;font-weight:400;text-align:center;letter-spacing:1px;color:#a6a6ac}
+#musicToggle{position:absolute;right:12px;top:calc(13px + env(safe-area-inset-top));padding:5px 9px;border:1px solid #30232c;background:#0b080b;font-size:10px;color:#c5b4bf;border-radius:20px;z-index:2}main{position:relative}
 .cursor{display:inline-block;width:1px;height:1em;background:#ddd;vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .scene{flex:1;display:grid;place-items:center;width:100%;min-height:0;position:relative}
 canvas{display:block;width:min(100%,63dvh);aspect-ratio:1;max-width:480px}
 #invite{text-align:center;display:grid;justify-items:center;gap:9px;min-height:75px;visibility:hidden;opacity:0;transform:translateY(8px);transition:opacity .8s,transform .8s}
 #invite.visible{visibility:visible;opacity:1;transform:translateY(0)}
-h1{font-size:clamp(20px,5.6vw,27px);font-weight:500;letter-spacing:-.7px;margin:0;color:#ffbfdc;text-shadow:0 0 18px #ee247c70}
+h1{max-width:100%;text-wrap:balance;font-size:clamp(20px,5.6vw,27px);font-weight:500;letter-spacing:-.7px;margin:0;color:#ffbfdc;text-shadow:0 0 18px #ee247c70}
 button,a{color:#ffd4e9;font:inherit;font-size:13px;border:1px solid #6f2449;background:#180910;border-radius:20px;padding:8px 26px;cursor:pointer;text-decoration:none}
 button:active,a:active{background:#42162c}
 .editor{align-self:stretch;border:1px solid #222328;border-radius:11px;background:#0e0e12;overflow:hidden}
@@ -33,14 +34,15 @@ button:active,a:active{background:#42162c}
 @media(prefers-reduced-motion:reduce){.cursor{animation:none}#invite{transition:none}}
 </style>
 <script>
-// Впиши свой ник в Telegram без @, если хочешь кнопку перехода в личный чат.
-const MY_TELEGRAM = "";
+const MY_TELEGRAM = "Snsjsjvn";
 </script>
 <script async src="https://telegram.org/js/telegram-web-app.js?65" onload="window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();"></script>
 </head>
 <body>
 <main>
 <header>для тебя ♡ <span class="cursor" aria-hidden="true"></span></header>
+<button id="musicToggle" type="button" aria-pressed="false">♫ Звук</button>
+<audio id="music" src="music.mp3" preload="auto" loop></audio>
 <div class="scene"><canvas id="bouquet" width="900" height="900" role="img" aria-label="Вращающийся трёхмерный букет розовых тюльпанов из символов"></canvas></div>
 <div id="invite" aria-live="polite">
 <h1 id="question">Пошли гулять?</h1>
@@ -57,6 +59,21 @@ const MY_TELEGRAM = "";
 const canvas=document.getElementById('bouquet'),ctx=canvas.getContext('2d',{alpha:false});
 const invite=document.getElementById('invite'),answer=document.getElementById('answer'),question=document.getElementById('question');
 const code=document.getElementById('code'),status=document.getElementById('status');
+const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
+function syncMusic(){
+ const playing=!music.paused;
+ musicToggle.textContent=playing?'♫ Пауза':'♫ Звук';
+ musicToggle.setAttribute('aria-pressed',String(playing));
+}
+music.volume=.45;
+music.addEventListener('play',syncMusic);
+music.addEventListener('pause',syncMusic);
+async function playMusic(){
+ try{await music.play();syncMusic()}catch(e){if(music.error)musicToggle.textContent='♫ Нет музыки';else syncMusic()}
+}
+musicToggle.addEventListener('click',()=>{if(music.paused){playMusic()}else{music.pause();syncMusic()}});
+document.addEventListener('pointerdown',function firstTouch(e){if(e.target===musicToggle)return;document.removeEventListener('pointerdown',firstTouch);if(music.paused)playMusic()});
+playMusic();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PI=Math.PI,TAU=2*PI,clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const V=(x,y,z)=>[x,y,z],add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n);
@@ -179,17 +196,18 @@ function frame(now){
  const elapsed=(now-start)/1000;
  if((!reduced&&now-last>40)||last===-Infinity){render(reduced?.3:elapsed*.43+.28);last=now}
  if(now-lastTyped>75){typeCode(elapsed);lastTyped=now}
- if(elapsed>=10&&!revealed){revealed=true;invite.classList.add('visible');status.textContent='♡ complete'}
+ if(elapsed>=5&&!revealed){revealed=true;invite.classList.add('visible')}
+ if(elapsed>=10)status.textContent='♡ complete';
  requestAnimationFrame(frame);
 }
 answer.addEventListener('click',()=>{
- question.textContent='Ура, договорились! ♡';
+ question.textContent='Напиши мне, если хочешь узнать, кто я';
  if(MY_TELEGRAM){
   const link=document.createElement('a');link.textContent='Написать мне';
-  link.href='https://t.me/'+MY_TELEGRAM.replace(/^@/,'')+'?text='+encodeURIComponent('Давай гулять! 🌷');
+  link.href='https://t.me/'+MY_TELEGRAM.replace(/^@/,'')+'?text='+encodeURIComponent('Хочу узнать, кто ты ♡');
   link.onclick=e=>{const app=window.Telegram?.WebApp;if(app?.initData){e.preventDefault();app.openTelegramLink(link.href)}};
   answer.replaceWith(link);
- }else{answer.textContent='До встречи!';answer.disabled=true}
+ }else{answer.hidden=true;answer.disabled=true}
  window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
 });
 requestAnimationFrame(frame);
