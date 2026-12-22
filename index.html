@@ -62,7 +62,7 @@ const code=document.getElementById('code'),status=document.getElementById('statu
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 function syncMusic(){
  const playing=!music.paused;
- musicToggle.textContent=playing?'♫ Пауза':'♫ Звук';
+ musicToggle.textContent=playing?'♫ Пауза':'';
  musicToggle.setAttribute('aria-pressed',String(playing));
 }
 music.volume=.45;
@@ -204,7 +204,7 @@ answer.addEventListener('click',()=>{
  question.textContent='Напиши мне, если хочешь узнать, кто я';
  if(MY_TELEGRAM){
   const link=document.createElement('a');link.textContent='Написать мне';
-  link.href='https://t.me/'+MY_TELEGRAM.replace(/^@/,'')+'?text='+encodeURIComponent('Хочу узнать, кто ты ♡');
+  link.href='https://t.me/'+MY_TELEGRAM.replace(/^@/,'')+'?text='+encodeURIComponent('кто ты воин??');
   link.onclick=e=>{const app=window.Telegram?.WebApp;if(app?.initData){e.preventDefault();app.openTelegramLink(link.href)}};
   answer.replaceWith(link);
  }else{answer.hidden=true;answer.disabled=true}
